@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2a1f14">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Breathe</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  font-family:'Georgia','Times New Roman',serif;
+  background:#2a1f14;color:#3b2a1a;min-height:100vh;
+  overscroll-behavior:none;user-select:none;
+}
+.scroll-bg{
+  min-height:100vh;
+  background:linear-gradient(180deg,#c4a265 0%,#d4b87a 3%,#e8d5a8 8%,#f0e4c4 15%,#f5edd5 50%,#f0e4c4 85%,#e8d5a8 92%,#d4b87a 97%,#c4a265 100%);
+  background-attachment:fixed;position:relative;
+}
+.scroll-bg::before{
+  content:'';position:absolute;top:0;left:0;right:0;bottom:0;
+  background:url("data:image/svg+xml,%3Csvg width='100' height='100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.65' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23n)' opacity='0.08'/%3E%3C/svg%3E");
+  pointer-events:none;
+}
+.container{max-width:440px;margin:0 auto;padding:16px 20px 40px;position:relative;z-index:1}
+.top-bar{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 0 8px;border-bottom:2px solid #8b6914;margin-bottom:4px}
+.top-ornament{font-size:18px;color:#8b6914;letter-spacing:4px}
+h1{font-size:32px;font-weight:700;color:#3b2a1a;letter-spacing:2px;text-align:center;font-style:italic;text-shadow:1px 1px 0 rgba(255,255,255,0.3)}
+.subtitle{font-size:13px;color:#7a6040;text-align:center;margin:4px 0 0;font-style:italic;letter-spacing:1px}
+.section-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:3px;color:#8b6914;margin:24px 0 12px;text-align:center;display:flex;align-items:center;gap:10px}
+.section-title::before,.section-title::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,#8b6914,transparent)}
+.preset-card{
+  padding:14px 16px;border-radius:8px;margin-bottom:8px;cursor:pointer;
+  background:linear-gradient(135deg,rgba(196,162,101,0.2),rgba(232,213,168,0.3));
+  border:1px solid #c4a265;display:flex;justify-content:space-between;align-items:center;transition:all 0.2s ease;
+}
+.preset-card.active{background:linear-gradient(135deg,rgba(139,105,20,0.15),rgba(196,162,101,0.25));border-color:#8b6914;box-shadow:0 2px 12px rgba(139,105,20,0.15)}
+.preset-card.active .preset-name{color:#5a3e0a}
+.preset-name{font-size:15px;font-weight:700;color:#3b2a1a;font-style:italic;line-height:1.3}
+.preset-info{font-size:12px;color:#7a6040;margin-top:3px}
+.preset-actions{display:flex;gap:6px;align-items:center;flex-shrink:0;margin-left:8px}
+.btn-icon{width:36px;height:36px;border-radius:6px;border:1px solid #c4a265;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit}
+.btn-play{background:rgba(76,112,56,0.2);color:#3d5a28;border-color:#6b8f4e}
+.btn-delete{background:rgba(160,60,50,0.12);color:#8b3a2f;border-color:#b8725a}
+.input-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.input-group label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:#8b6914;margin-bottom:6px}
+.stepper{display:flex;align-items:center;background:linear-gradient(135deg,rgba(240,228,196,0.6),rgba(232,213,168,0.4));border-radius:8px;border:1px solid #c4a265;overflow:hidden}
+.stepper button{width:44px;height:46px;border:none;background:transparent;color:#5a3e0a;font-size:22px;cursor:pointer;font-family:inherit;font-weight:700}
+.stepper button:active{background:rgba(139,105,20,0.1)}
+.stepper span{flex:1;text-align:center;font-size:20px;font-weight:700;color:#3b2a1a;min-width:44px}
+.toggle-row{margin-top:14px;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:8px;background:linear-gradient(135deg,rgba(196,162,101,0.2),rgba(232,213,168,0.3));border:1px solid #c4a265}
+.toggle-label{font-size:13px;font-weight:700;color:#5a3e0a;text-transform:uppercase;letter-spacing:1px}
+.toggle-track{width:48px;height:26px;border-radius:13px;padding:3px;cursor:pointer;transition:background 0.2s ease;display:flex;align-items:center;flex-shrink:0}
+.toggle-track.off{background:#b8a070}
+.toggle-track.on{background:#6b8f4e}
+.toggle-thumb{width:20px;height:20px;border-radius:10px;background:#f5edd5;transition:transform 0.2s ease;box-shadow:0 1px 4px rgba(0,0,0,0.2)}
+.toggle-track.on .toggle-thumb{transform:translateX(22px)}
+.summary{margin-top:18px;padding:14px 16px;border-radius:8px;background:rgba(139,105,20,0.08);border:1px solid rgba(139,105,20,0.2);font-size:13px;color:#7a6040;line-height:1.7;text-align:center;font-style:italic}
+.btn-row{display:flex;gap:10px;margin-top:22px}
+.btn-save{flex:1;padding:14px 0;border-radius:8px;border:1px solid #c4a265;background:linear-gradient(135deg,rgba(196,162,101,0.3),rgba(232,213,168,0.2));color:#5a3e0a;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;letter-spacing:1px}
+.btn-start{flex:2;padding:14px 0;border-radius:8px;border:1px solid #4a6e30;background:linear-gradient(135deg,#6b8f4e,#4a6e30);color:#f0e4c4;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;box-shadow:0 4px 16px rgba(74,110,48,0.3);letter-spacing:1px;text-shadow:0 1px 2px rgba(0,0,0,0.2)}
+.session-view{display:flex;flex-direction:column;align-items:center;padding-top:16px}
+.session-remaining-label{font-size:12px;color:#8b6914;font-weight:700;text-transform:uppercase;letter-spacing:3px}
+.session-remaining-time{font-size:40px;font-weight:700;color:#3b2a1a;margin-top:4px;font-variant-numeric:tabular-nums}
+.circle-area{display:flex;flex-direction:column;align-items:center;justify-content:center;height:280px;position:relative}
+.circle-glow{position:absolute;border-radius:50%;transition:all 0.3s ease}
+.circle-main{border-radius:50%;display:flex;align-items:center;justify-content:center;transition:width 0.15s linear,height 0.15s linear,background 0.5s ease,box-shadow 0.5s ease;position:relative;z-index:2;border:3px solid rgba(255,255,255,0.3)}
+.circle-count{font-size:44px;font-weight:700;color:rgba(255,255,255,0.95);line-height:1;text-shadow:0 2px 8px rgba(0,0,0,0.2)}
+.phase-label{margin-top:24px;font-size:22px;font-weight:700;letter-spacing:3px;text-transform:uppercase;transition:color 0.5s ease;z-index:2;font-style:italic}
+.stats-row{display:flex;gap:32px;margin-top:16px;text-align:center}
+.stat-number{font-size:24px;font-weight:700;color:#3b2a1a}
+.stat-label{font-size:11px;color:#8b6914;font-weight:700;text-transform:uppercase;letter-spacing:2px}
+.pattern-display{margin-top:24px;padding:12px 20px;border-radius:8px;background:rgba(139,105,20,0.08);border:1px solid rgba(139,105,20,0.2);font-size:13px;color:#7a6040;font-style:italic}
+.btn-stop{margin-top:32px;width:200px;padding:14px 0;border-radius:8px;border:1px solid #a0503c;background:rgba(160,80,60,0.12);color:#8b3a2f;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;letter-spacing:1px}
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(42,31,20,0.8);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal-box{background:linear-gradient(135deg,#f0e4c4,#e8d5a8);border-radius:12px;padding:28px;width:100%;max-width:360px;border:2px solid #8b6914;box-shadow:0 8px 32px rgba(0,0,0,0.3)}
+.modal-box h3{font-size:20px;font-weight:700;color:#3b2a1a;margin-bottom:8px;font-style:italic}
+.modal-box .modal-info{font-size:13px;color:#7a6040;margin-bottom:20px;font-style:italic}
+.modal-box input{width:100%;padding:12px 14px;border-radius:8px;border:1px solid #c4a265;background:rgba(245,237,213,0.8);color:#3b2a1a;font-size:15px;outline:none;font-family:inherit}
+.modal-box input:focus{border-color:#8b6914}
+.modal-btns{display:flex;gap:10px;margin-top:16px}
+.modal-cancel{flex:1;padding:12px 0;border-radius:8px;border:1px solid #c4a265;background:transparent;color:#7a6040;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+.modal-confirm{flex:1;padding:12px 0;border-radius:8px;border:none;background:linear-gradient(135deg,#6b8f4e,#4a6e30);color:#f0e4c4;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+.modal-confirm:disabled{background:#b8a070;color:#8a7a5a;cursor:default}
+.hidden{display:none!important}
+.bottom-ornament{text-align:center;padding:20px 0 8px;color:#c4a265;font-size:14px;letter-spacing:6px}
+.backup-row{display:flex;gap:10px;margin-top:12px}
+.btn-backup{flex:1;padding:10px 0;border-radius:8px;border:1px solid #c4a265;background:rgba(196,162,101,0.15);color:#7a6040;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;letter-spacing:1px;text-transform:uppercase}
+.install-banner{
+  margin-top:16px;padding:12px 16px;border-radius:8px;
+  background:linear-gradient(135deg,rgba(74,110,48,0.12),rgba(107,143,78,0.08));
+  border:1px solid rgba(74,110,48,0.3);text-align:center;cursor:pointer;
+}
+.install-banner-text{font-size:14px;font-weight:700;color:#4a6e30}
+.install-banner-sub{font-size:11px;color:#6b8f4e;margin-top:2px}
+</style>
+</head>
+<body>
+<div class="scroll-bg">
+<div class="container">
+  <div class="top-bar">
+    <span class="top-ornament">&#9775;</span>
+    <div><h1>Breathe</h1><p class="subtitle">Master Your Breath</p></div>
+    <span class="top-ornament">&#9775;</span>
+  </div>
+
+  <div id="setupView">
+    <!-- Install banner -->
+    <div id="installBanner" class="install-banner hidden" onclick="installApp()">
+      <div class="install-banner-text">&#11015; Install as App</div>
+      <div class="install-banner-sub">Add to home screen for offline use</div>
+    </div>
+
+    <div class="section-title">Presets</div>
+    <div id="presetList"></div>
+
+    <div class="section-title">Custom Setup</div>
+    <div class="input-grid">
+      <div class="input-group"><label>Breath In</label>
+        <div class="stepper"><button onclick="adj('breathIn',-1)">&#8722;</button><span id="breathInVal">6s</span><button onclick="adj('breathIn',1)">+</button></div>
+      </div>
+      <div class="input-group"><label>Breath Out</label>
+        <div class="stepper"><button onclick="adj('breathOut',-1)">&#8722;</button><span id="breathOutVal">6s</span><button onclick="adj('breathOut',1)">+</button></div>
+      </div>
+    </div>
+
+    <div class="toggle-row">
+      <span class="toggle-label">Hold After Inhale</span>
+      <div id="holdInToggle" class="toggle-track off" onclick="tog('holdInEnabled')"><div class="toggle-thumb"></div></div>
+    </div>
+    <div id="holdInRow" class="hidden" style="margin-top:12px">
+      <div class="input-group"><label>Hold After Inhale</label>
+        <div class="stepper"><button onclick="adj('holdInTime',-1)">&#8722;</button><span id="holdInTimeVal">4s</span><button onclick="adj('holdInTime',1)">+</button></div>
+      </div>
+    </div>
+
+    <div class="toggle-row" style="margin-top:10px">
+      <span class="toggle-label">Hold After Exhale</span>
+      <div id="holdOutToggle" class="toggle-track off" onclick="tog('holdOutEnabled')"><div class="toggle-thumb"></div></div>
+    </div>
+    <div id="holdOutRow" class="hidden" style="margin-top:12px">
+      <div class="input-group"><label>Hold After Exhale</label>
+        <div class="stepper"><button onclick="adj('holdOutTime',-1)">&#8722;</button><span id="holdOutTimeVal">4s</span><button onclick="adj('holdOutTime',1)">+</button></div>
+      </div>
+    </div>
+
+    <div style="margin-top:14px">
+      <div class="input-group"><label>Session Length</label>
+        <div class="stepper"><button onclick="adj('sessionMin',-1)">&#8722;</button><span id="sessionMinVal">5 min</span><button onclick="adj('sessionMin',1)">+</button></div>
+      </div>
+    </div>
+
+    <div class="summary" id="summary"></div>
+
+    <div class="btn-row">
+      <button class="btn-save" onclick="openSaveModal()">Save Preset</button>
+      <button class="btn-start" onclick="startSession()">Begin</button>
+    </div>
+
+    <div class="backup-row">
+      <button class="btn-backup" onclick="exportData()">Export Presets</button>
+      <button class="btn-backup" onclick="document.getElementById('impF').click()">Import Presets</button>
+      <input type="file" id="impF" accept=".json" style="display:none" onchange="importData(event)">
+    </div>
+
+    <div class="bottom-ornament">&#10038; &#10038; &#10038;</div>
+  </div>
+
+  <div id="sessionView" class="hidden">
+    <div class="session-view">
+      <div style="text-align:center;margin-bottom:8px">
+        <div class="session-remaining-label">Session Remaining</div>
+        <div class="session-remaining-time" id="sessionTimer">5:00</div>
+      </div>
+      <div class="circle-area">
+        <div class="circle-glow" id="circleGlow"></div>
+        <div class="circle-main" id="circleMain"><span class="circle-count" id="circleCount">6</span></div>
+        <p class="phase-label" id="phaseLabel">Breathe In</p>
+      </div>
+      <div class="stats-row">
+        <div><div class="stat-number" id="cyclesStat">0</div><div class="stat-label">Cycles</div></div>
+        <div><div class="stat-number" id="cycleDurStat">12s</div><div class="stat-label">Per Cycle</div></div>
+      </div>
+      <div class="pattern-display" id="patternDisplay"></div>
+      <button class="btn-stop" onclick="stopSession()">End Session</button>
+      <div class="bottom-ornament">&#10038; &#10038; &#10038;</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div id="saveModal" class="modal-overlay hidden" onclick="closeSaveModal()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <h3>Save Preset</h3>
+    <p class="modal-info" id="modalInfo"></p>
+    <input type="text" id="presetNameInput" placeholder="Preset name..." onkeydown="if(event.key==='Enter')confirmSave()">
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeSaveModal()">Cancel</button>
+      <button class="modal-confirm" id="confirmSaveBtn" onclick="confirmSave()" disabled>Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== DEFAULT PRESETS =====
+var DP=[
+  {id:"p1",name:"Master Technique - Calm, Lower Heart Rate",breathIn:6,holdIn:0,hIn:false,breathOut:6,holdOut:0,hOut:false,sessionMin:5},
+  {id:"p2",name:"Humming Exhale - Nitric Oxide, Circulation",breathIn:6,holdIn:0,hIn:false,breathOut:6,holdOut:0,hOut:false,sessionMin:3},
+  {id:"p3",name:"Alternate Nostril - Focus, Calm",breathIn:6,holdIn:0,hIn:false,breathOut:6,holdOut:0,hOut:false,sessionMin:5},
+  {id:"p4",name:"Horse Stance - Power Breathing",breathIn:6,holdIn:0,hIn:false,breathOut:6,holdOut:0,hOut:false,sessionMin:2},
+  {id:"p5",name:"Before Sleep - Heart Rate Drop",breathIn:4,holdIn:0,hIn:false,breathOut:6,holdOut:0,hOut:false,sessionMin:5},
+  {id:"p6",name:"4-7-8 Sleep & Anxiety",breathIn:4,holdIn:7,hIn:true,breathOut:8,holdOut:0,hOut:false,sessionMin:5},
+  {id:"p7",name:"Vagus Nerve - Rest & Digest",breathIn:4,holdIn:0,hIn:false,breathOut:8,holdOut:0,hOut:false,sessionMin:5},
+  {id:"p8",name:"Box Breathing - Focus Under Pressure",breathIn:4,holdIn:4,hIn:true,breathOut:4,holdOut:4,hOut:true,sessionMin:5},
+  {id:"p9",name:"Extended Exhale - Wind Down",breathIn:4,holdIn:0,hIn:false,breathOut:8,holdOut:0,hOut:false,sessionMin:10},
+  {id:"p10",name:"Buteyko - CO2 Tolerance",breathIn:3,holdIn:0,hIn:false,breathOut:3,holdOut:4,hOut:true,sessionMin:10}
+];
+
+// ===== STATE =====
+var C={breathIn:6,breathOut:6,holdInEnabled:false,holdInTime:4,holdOutEnabled:false,holdOutTime:4,sessionMin:5};
+var activeId=null,presets=[];
+
+// ===== STORAGE =====
+function save(){try{localStorage.setItem("breathe_v2",JSON.stringify({p:presets,c:C,a:activeId}))}catch(e){}}
+function load(){
+  try{
+    var r=localStorage.getItem("breathe_v2");
+    if(r){var d=JSON.parse(r);presets=d.p||DP.slice();C=d.c||C;activeId=d.a||null}
+    else presets=DP.slice();
+  }catch(e){presets=DP.slice()}
+}
+
+// ===== EXPORT/IMPORT =====
+function exportData(){
+  var b=new Blob([JSON.stringify({presets:presets,config:C},null,2)],{type:'application/json'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='breathe_presets.json';a.click();
+}
+function importData(ev){
+  var f=ev.target.files[0];if(!f)return;
+  var r=new FileReader();r.onload=function(e){
+    try{var d=JSON.parse(e.target.result);
+      if(d.presets){presets=d.presets;if(d.config)C=d.config;save();renderSetup();alert('Imported!')}
+    }catch(err){alert('Invalid file')}
+  };r.readAsText(f);ev.target.value='';
+}
+
+// ===== SESSION ENGINE =====
+var si=null,sr=0,phase="in",pe=0,cyc=0,TK=50;
+
+function fmt(t){var s=Math.ceil(t);if(s<0)s=0;var m=Math.floor(s/60);var sc=s-m*60;return m+":"+(sc<10?"0":"")+sc}
+function cycDur(){return C.breathIn+(C.holdInEnabled?C.holdInTime:0)+C.breathOut+(C.holdOutEnabled?C.holdOutTime:0)}
+
+function pDesc(p){
+  var s=p.breathIn+"s in";
+  if(p.hIn&&p.holdIn>0)s+=" \u2192 "+p.holdIn+"s hold";
+  s+=" \u2192 "+p.breathOut+"s out";
+  if(p.hOut&&p.holdOut>0)s+=" \u2192 "+p.holdOut+"s hold";
+  return s+" \u00B7 "+p.sessionMin+"min";
+}
+function cDesc(){
+  var s=C.breathIn+"s in";
+  if(C.holdInEnabled)s+=" \u2192 "+C.holdInTime+"s hold";
+  s+=" \u2192 "+C.breathOut+"s out";
+  if(C.holdOutEnabled)s+=" \u2192 "+C.holdOutTime+"s hold";
+  return s;
+}
+
+function playP(id){var p=presets.find(function(x){return x.id===id});if(p){loadP(p);startSession()}}
+
+function renderPresets(){
+  var el=document.getElementById("presetList");el.innerHTML="";
+  presets.forEach(function(p){
+    var card=document.createElement("div");
+    card.className="preset-card"+(activeId===p.id?" active":"");
+    card.onclick=function(){loadP(p)};
+    var left=document.createElement("div");left.style.cssText="flex:1;min-width:0";
+    left.innerHTML='<div class="preset-name">'+p.name+'</div><div class="preset-info">'+pDesc(p)+'</div>';
+    var right=document.createElement("div");right.className="preset-actions";
+    var db=document.createElement("button");db.className="btn-icon btn-delete";db.textContent="\u00D7";
+    db.onclick=function(e){e.stopPropagation();delP(p.id)};right.appendChild(db);
+    var pb=document.createElement("button");pb.className="btn-icon btn-play";pb.textContent="\u25B6";
+    pb.onclick=function(e){e.stopPropagation();playP(p.id)};right.appendChild(pb);
+    card.appendChild(left);card.appendChild(right);el.appendChild(card);
+  });
+}
+
+function renderSetup(){
+  document.getElementById("breathInVal").textContent=C.breathIn+"s";
+  document.getElementById("breathOutVal").textContent=C.breathOut+"s";
+  document.getElementById("holdInTimeVal").textContent=C.holdInTime+"s";
+  document.getElementById("holdOutTimeVal").textContent=C.holdOutTime+"s";
+  document.getElementById("sessionMinVal").textContent=C.sessionMin+" min";
+  document.getElementById("holdInToggle").className="toggle-track "+(C.holdInEnabled?"on":"off");
+  document.getElementById("holdInRow").className=C.holdInEnabled?"":"hidden";
+  document.getElementById("holdOutToggle").className="toggle-track "+(C.holdOutEnabled?"on":"off");
+  document.getElementById("holdOutRow").className=C.holdOutEnabled?"":"hidden";
+  var cd=cycDur();
+  document.getElementById("summary").innerHTML="Cycle: "+cDesc()+" = "+cd+"s<br>\u2248"+Math.floor(C.sessionMin*60/cd)+" cycles in "+C.sessionMin+" min";
+  renderPresets();
+}
+
+function adj(k,d){
+  var l={breathIn:[1,60],breathOut:[1,60],holdInTime:[1,60],holdOutTime:[1,60],sessionMin:[1,60]};
+  C[k]=Math.max(l[k][0],Math.min(l[k][1],C[k]+d));activeId=null;save();renderSetup();
+}
+function tog(k){C[k]=!C[k];activeId=null;save();renderSetup()}
+function loadP(p){
+  C.breathIn=p.breathIn;C.breathOut=p.breathOut;
+  C.holdInEnabled=!!p.hIn;C.holdInTime=p.holdIn||4;
+  C.holdOutEnabled=!!p.hOut;C.holdOutTime=p.holdOut||4;
+  C.sessionMin=p.sessionMin;activeId=p.id;save();renderSetup();
+}
+function delP(id){presets=presets.filter(function(p){return p.id!==id});if(activeId===id)activeId=null;save();renderSetup()}
+
+function openSaveModal(){
+  document.getElementById("saveModal").classList.remove("hidden");
+  document.getElementById("modalInfo").textContent=cDesc()+" \u00B7 "+C.sessionMin+"min";
+  var inp=document.getElementById("presetNameInput");inp.value="";inp.focus();
+  document.getElementById("confirmSaveBtn").disabled=true;
+  inp.oninput=function(){document.getElementById("confirmSaveBtn").disabled=!inp.value.trim()};
+}
+function closeSaveModal(){document.getElementById("saveModal").classList.add("hidden")}
+function confirmSave(){
+  var n=document.getElementById("presetNameInput").value.trim();if(!n)return;
+  var np={id:"c_"+Date.now(),name:n,breathIn:C.breathIn,holdIn:C.holdInTime,hIn:C.holdInEnabled,breathOut:C.breathOut,holdOut:C.holdOutTime,hOut:C.holdOutEnabled,sessionMin:C.sessionMin};
+  presets.push(np);activeId=np.id;save();closeSaveModal();renderSetup();
+}
+
+// ===== PHASE ENGINE =====
+function gpt(){if(phase==="in")return C.breathIn;if(phase==="holdIn")return C.holdInTime;if(phase==="out")return C.breathOut;if(phase==="holdOut")return C.holdOutTime;return 1}
+function gpn(){if(phase==="in")return"Breathe In";if(phase==="holdIn")return"Hold";if(phase==="out")return"Breathe Out";if(phase==="holdOut")return"Hold";return""}
+function np(){
+  if(phase==="in")phase=C.holdInEnabled?"holdIn":"out";
+  else if(phase==="holdIn")phase="out";
+  else if(phase==="out"){if(C.holdOutEnabled){phase="holdOut"}else{phase="in";cyc++}}
+  else if(phase==="holdOut"){phase="in";cyc++}
+  pe=0;
+}
+
+var cols={
+  in:{bg:"linear-gradient(135deg,#6b8f4e,#4a6e30)",sh:"0 8px 40px rgba(74,110,48,0.4),inset 0 -4px 12px rgba(0,0,0,0.1)",gl:"radial-gradient(circle,rgba(107,143,78,0.25) 0%,transparent 70%)",tx:"#4a6e30"},
+  holdIn:{bg:"linear-gradient(135deg,#c4a265,#8b6914)",sh:"0 8px 40px rgba(196,162,101,0.4),inset 0 -4px 12px rgba(0,0,0,0.1)",gl:"radial-gradient(circle,rgba(196,162,101,0.25) 0%,transparent 70%)",tx:"#8b6914"},
+  out:{bg:"linear-gradient(135deg,#8b6244,#6b4230)",sh:"0 8px 40px rgba(139,98,68,0.4),inset 0 -4px 12px rgba(0,0,0,0.1)",gl:"radial-gradient(circle,rgba(139,98,68,0.25) 0%,transparent 70%)",tx:"#6b4230"},
+  holdOut:{bg:"linear-gradient(135deg,#7a6a8a,#5a4a6a)",sh:"0 8px 40px rgba(122,106,138,0.4),inset 0 -4px 12px rgba(0,0,0,0.1)",gl:"radial-gradient(circle,rgba(122,106,138,0.25) 0%,transparent 70%)",tx:"#5a4a6a"}
+};
+
+function renderSess(){
+  document.getElementById("sessionTimer").textContent=fmt(sr);
+  document.getElementById("cyclesStat").textContent=cyc;
+  document.getElementById("cycleDurStat").textContent=cycDur()+"s";
+  document.getElementById("patternDisplay").textContent=cDesc();
+  var pt=gpt(),prog=Math.min(pe/pt,1),rem=Math.ceil(pt-pe);
+  var bs=120,mx=210,sz;
+  if(phase==="in")sz=bs+(mx-bs)*prog;
+  else if(phase==="holdIn")sz=mx;
+  else if(phase==="out")sz=mx-(mx-bs)*prog;
+  else sz=bs;
+  var c=cols[phase];
+  var ci=document.getElementById("circleMain");
+  ci.style.width=sz+"px";ci.style.height=sz+"px";ci.style.background=c.bg;ci.style.boxShadow=c.sh;
+  var g=document.getElementById("circleGlow");
+  g.style.width=(sz+50)+"px";g.style.height=(sz+50)+"px";g.style.background=c.gl;
+  document.getElementById("circleCount").textContent=rem;
+  var lb=document.getElementById("phaseLabel");lb.textContent=gpn();lb.style.color=c.tx;
+}
+
+var wl=null;
+function startSession(){
+  sr=C.sessionMin*60;phase="in";pe=0;cyc=0;
+  document.getElementById("setupView").classList.add("hidden");
+  document.getElementById("sessionView").classList.remove("hidden");
+  renderSess();
+  if(si)clearInterval(si);
+  si=setInterval(function(){sr-=TK/1000;pe+=TK/1000;if(sr<=0){stopSession();return}if(pe>=gpt())np();renderSess()},TK);
+  if('wakeLock' in navigator)navigator.wakeLock.request('screen').then(function(w){wl=w}).catch(function(){});
+}
+function stopSession(){
+  if(si)clearInterval(si);si=null;
+  document.getElementById("sessionView").classList.add("hidden");
+  document.getElementById("setupView").classList.remove("hidden");
+  if(wl){wl.release();wl=null}
+}
+
+// ===== PWA INSTALL =====
+var deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',function(e){
+  e.preventDefault();deferredPrompt=e;
+  document.getElementById('installBanner').classList.remove('hidden');
+});
+function installApp(){
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(function(){deferredPrompt=null;document.getElementById('installBanner').classList.add('hidden')});
+}
+window.addEventListener('appinstalled',function(){document.getElementById('installBanner').classList.add('hidden')});
+
+// ===== SERVICE WORKER =====
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+}
+
+// ===== INIT =====
+load();renderSetup();
+</script>
+</body>
+</html>
