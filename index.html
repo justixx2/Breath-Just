@@ -47,6 +47,7 @@ h1{font-size:32px;font-weight:700;color:#3b2a1a;letter-spacing:2px;text-align:ce
 .btn-icon{width:36px;height:36px;border-radius:6px;border:1px solid #c4a265;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit}
 .btn-play{background:rgba(76,112,56,0.2);color:#3d5a28;border-color:#6b8f4e}
 .btn-delete{background:rgba(160,60,50,0.12);color:#8b3a2f;border-color:#b8725a}
+.btn-rename{background:rgba(139,105,20,0.12);color:#8b6914;border-color:#c4a265;font-size:13px}
 .input-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .input-group label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:#8b6914;margin-bottom:6px}
 .stepper{display:flex;align-items:center;background:linear-gradient(135deg,rgba(240,228,196,0.6),rgba(232,213,168,0.4));border-radius:8px;border:1px solid #c4a265;overflow:hidden}
@@ -206,6 +207,18 @@ h1{font-size:32px;font-weight:700;color:#3b2a1a;letter-spacing:2px;text-align:ce
   </div>
 </div>
 
+<div id="renameModal" class="modal-overlay hidden" onclick="closeRenameModal()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <h3>Rename Preset</h3>
+    <p class="modal-info" id="renameInfo"></p>
+    <input type="text" id="renameInput" placeholder="New name..." onkeydown="if(event.key==='Enter')confirmRename()">
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeRenameModal()">Cancel</button>
+      <button class="modal-confirm" id="confirmRenameBtn" onclick="confirmRename()" disabled>Rename</button>
+    </div>
+  </div>
+</div>
+
 <script>
 // ===== DEFAULT PRESETS =====
 var DP=[
@@ -281,6 +294,8 @@ function renderPresets(){
     var left=document.createElement("div");left.style.cssText="flex:1;min-width:0";
     left.innerHTML='<div class="preset-name">'+p.name+'</div><div class="preset-info">'+pDesc(p)+'</div>';
     var right=document.createElement("div");right.className="preset-actions";
+    var rb=document.createElement("button");rb.className="btn-icon btn-rename";rb.textContent="\u270E";
+    rb.onclick=function(e){e.stopPropagation();openRenameModal(p.id)};right.appendChild(rb);
     var db=document.createElement("button");db.className="btn-icon btn-delete";db.textContent="\u00D7";
     db.onclick=function(e){e.stopPropagation();delP(p.id)};right.appendChild(db);
     var pb=document.createElement("button");pb.className="btn-icon btn-play";pb.textContent="\u25B6";
@@ -329,6 +344,25 @@ function confirmSave(){
   var n=document.getElementById("presetNameInput").value.trim();if(!n)return;
   var np={id:"c_"+Date.now(),name:n,breathIn:C.breathIn,holdIn:C.holdInTime,hIn:C.holdInEnabled,breathOut:C.breathOut,holdOut:C.holdOutTime,hOut:C.holdOutEnabled,sessionMin:C.sessionMin};
   presets.push(np);activeId=np.id;save();closeSaveModal();renderSetup();
+}
+
+// ===== RENAME =====
+var renameTargetId=null;
+function openRenameModal(id){
+  renameTargetId=id;
+  var p=presets.find(function(x){return x.id===id});if(!p)return;
+  document.getElementById("renameModal").classList.remove("hidden");
+  document.getElementById("renameInfo").textContent=pDesc(p);
+  var inp=document.getElementById("renameInput");inp.value=p.name;inp.focus();inp.select();
+  document.getElementById("confirmRenameBtn").disabled=false;
+  inp.oninput=function(){document.getElementById("confirmRenameBtn").disabled=!inp.value.trim()};
+}
+function closeRenameModal(){document.getElementById("renameModal").classList.add("hidden");renameTargetId=null}
+function confirmRename(){
+  var n=document.getElementById("renameInput").value.trim();if(!n||!renameTargetId)return;
+  var p=presets.find(function(x){return x.id===renameTargetId});
+  if(p){p.name=n;save();renderSetup()}
+  closeRenameModal();
 }
 
 // ===== PHASE ENGINE =====
