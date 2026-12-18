@@ -88,6 +88,12 @@ h1{font-size:32px;font-weight:700;color:#3b2a1a;letter-spacing:2px;text-align:ce
 .modal-cancel{flex:1;padding:12px 0;border-radius:8px;border:1px solid #c4a265;background:transparent;color:#7a6040;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
 .modal-confirm{flex:1;padding:12px 0;border-radius:8px;border:none;background:linear-gradient(135deg,#6b8f4e,#4a6e30);color:#f0e4c4;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
 .modal-confirm:disabled{background:#b8a070;color:#8a7a5a;cursor:default}
+.seg{display:flex;border:1px solid #c4a265;border-radius:8px;overflow:hidden;background:linear-gradient(135deg,rgba(240,228,196,0.6),rgba(232,213,168,0.4))}
+.seg button{flex:1;padding:11px 0;border:none;border-right:1px solid #c4a265;background:transparent;color:#7a6040;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;letter-spacing:1px}
+.seg button:last-child{border-right:none}
+.seg button.on{background:linear-gradient(135deg,#6b8f4e,#4a6e30);color:#f0e4c4}
+.sound-hint{font-size:12px;color:#7a6040;font-style:italic;text-align:center;margin-top:8px;line-height:1.5}
+.btn-test{width:100%;margin-top:12px;padding:11px 0;border-radius:8px;border:1px solid #c4a265;background:rgba(196,162,101,0.15);color:#5a3e0a;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;letter-spacing:1px;text-transform:uppercase}
 .hidden{display:none!important}
 .bottom-ornament{text-align:center;padding:20px 0 8px;color:#c4a265;font-size:14px;letter-spacing:6px}
 .backup-row{display:flex;gap:10px;margin-top:12px}
@@ -156,6 +162,31 @@ h1{font-size:32px;font-weight:700;color:#3b2a1a;letter-spacing:2px;text-align:ce
       </div>
     </div>
 
+    <div class="section-title">Sound Guide</div>
+    <div class="seg" id="soundSeg">
+      <button data-m="off" onclick="setSound('off')">Off</button>
+      <button data-m="tones" onclick="setSound('tones')">Tones</button>
+      <button data-m="voice" onclick="setSound('voice')">Voice</button>
+      <button data-m="both" onclick="setSound('both')">Both</button>
+    </div>
+    <p class="sound-hint" id="soundHint"></p>
+    <div id="soundOpts">
+      <div style="margin-top:12px">
+        <div class="input-group"><label>Volume</label>
+          <div class="stepper"><button onclick="adj('soundVol',-1)">&#8722;</button><span id="soundVolVal">7</span><button onclick="adj('soundVol',1)">+</button></div>
+        </div>
+      </div>
+      <div class="toggle-row">
+        <span class="toggle-label">Tick Each Second</span>
+        <div id="tickToggle" class="toggle-track off" onclick="tog('tickOn')"><div class="toggle-thumb"></div></div>
+      </div>
+    </div>
+    <div class="toggle-row" id="vibRow" style="margin-top:10px">
+      <span class="toggle-label">Vibrate On Change</span>
+      <div id="vibToggle" class="toggle-track off" onclick="tog('vibrateOn')"><div class="toggle-thumb"></div></div>
+    </div>
+    <button class="btn-test" onclick="testSound()">&#9835; Test Sound</button>
+
     <div class="summary" id="summary"></div>
 
     <div class="btn-row">
@@ -188,7 +219,7 @@ h1{font-size:32px;font-weight:700;color:#3b2a1a;letter-spacing:2px;text-align:ce
         <div><div class="stat-number" id="cycleDurStat">12s</div><div class="stat-label">Per Cycle</div></div>
       </div>
       <div class="pattern-display" id="patternDisplay"></div>
-      <button class="btn-stop" onclick="stopSession()">End Session</button>
+      <button class="btn-stop" onclick="stopSession(false)">End Session</button>
       <div class="bottom-ornament">&#10038; &#10038; &#10038;</div>
     </div>
   </div>
@@ -235,7 +266,9 @@ var DP=[
 ];
 
 // ===== STATE =====
-var C={breathIn:6,breathOut:6,holdInEnabled:false,holdInTime:4,holdOutEnabled:false,holdOutTime:4,sessionMin:5};
+var CD={breathIn:6,breathOut:6,holdInEnabled:false,holdInTime:4,holdOutEnabled:false,holdOutTime:4,sessionMin:5,soundMode:"tones",soundVol:7,tickOn:false,vibrateOn:false};
+var C=Object.assign({},CD);
+function withDefaults(c){return Object.assign({},CD,c||{})}
 var activeId=null,presets=[];
 
 // ===== STORAGE =====
@@ -243,7 +276,7 @@ function save(){try{localStorage.setItem("breathe_v2",JSON.stringify({p:presets,
 function load(){
   try{
     var r=localStorage.getItem("breathe_v2");
-    if(r){var d=JSON.parse(r);presets=d.p||DP.slice();C=d.c||C;activeId=d.a||null}
+    if(r){var d=JSON.parse(r);presets=d.p||DP.slice();C=withDefaults(d.c);activeId=d.a||null}
     else presets=DP.slice();
   }catch(e){presets=DP.slice()}
 }
@@ -257,7 +290,7 @@ function importData(ev){
   var f=ev.target.files[0];if(!f)return;
   var r=new FileReader();r.onload=function(e){
     try{var d=JSON.parse(e.target.result);
-      if(d.presets){presets=d.presets;if(d.config)C=d.config;save();renderSetup();alert('Imported!')}
+      if(d.presets){presets=d.presets;if(d.config)C=withDefaults(d.config);save();renderSetup();alert('Imported!')}
     }catch(err){alert('Invalid file')}
   };r.readAsText(f);ev.target.value='';
 }
@@ -314,16 +347,21 @@ function renderSetup(){
   document.getElementById("holdInRow").className=C.holdInEnabled?"":"hidden";
   document.getElementById("holdOutToggle").className="toggle-track "+(C.holdOutEnabled?"on":"off");
   document.getElementById("holdOutRow").className=C.holdOutEnabled?"":"hidden";
+  renderSoundUI();
   var cd=cycDur();
   document.getElementById("summary").innerHTML="Cycle: "+cDesc()+" = "+cd+"s<br>\u2248"+Math.floor(C.sessionMin*60/cd)+" cycles in "+C.sessionMin+" min";
   renderPresets();
 }
 
 function adj(k,d){
-  var l={breathIn:[1,60],breathOut:[1,60],holdInTime:[1,60],holdOutTime:[1,60],sessionMin:[1,60]};
-  C[k]=Math.max(l[k][0],Math.min(l[k][1],C[k]+d));activeId=null;save();renderSetup();
+  var l={breathIn:[1,60],breathOut:[1,60],holdInTime:[1,60],holdOutTime:[1,60],sessionMin:[1,60],soundVol:[1,10]};
+  C[k]=Math.max(l[k][0],Math.min(l[k][1],C[k]+d));
+  if(k!=="soundVol")activeId=null;
+  save();renderSetup();
+  if(k==="soundVol"){audioInit();sndTick(0)}
 }
-function tog(k){C[k]=!C[k];activeId=null;save();renderSetup()}
+var SOUND_KEYS={tickOn:1,vibrateOn:1};
+function tog(k){C[k]=!C[k];if(!SOUND_KEYS[k])activeId=null;save();renderSetup();if(k==="vibrateOn"&&C[k])vib([60])}
 function loadP(p){
   C.breathIn=p.breathIn;C.breathOut=p.breathOut;
   C.holdInEnabled=!!p.hIn;C.holdInTime=p.holdIn||4;
@@ -373,7 +411,7 @@ function np(){
   else if(phase==="holdIn")phase="out";
   else if(phase==="out"){if(C.holdOutEnabled){phase="holdOut"}else{phase="in";cyc++}}
   else if(phase==="holdOut"){phase="in";cyc++}
-  pe=0;
+  pe=0;lastSec=0;cuePhase();
 }
 
 var cols={
@@ -405,19 +443,132 @@ function renderSess(){
 
 var wl=null;
 function startSession(){
-  sr=C.sessionMin*60;phase="in";pe=0;cyc=0;
+  sr=C.sessionMin*60;phase="in";pe=0;cyc=0;lastSec=0;
   document.getElementById("setupView").classList.add("hidden");
   document.getElementById("sessionView").classList.remove("hidden");
   renderSess();
+  audioInit();cuePhase();
   if(si)clearInterval(si);
-  si=setInterval(function(){sr-=TK/1000;pe+=TK/1000;if(sr<=0){stopSession();return}if(pe>=gpt())np();renderSess()},TK);
+  si=setInterval(function(){
+    sr-=TK/1000;pe+=TK/1000;
+    if(sr<=0){stopSession(true);return}
+    if(pe>=gpt())np();
+    else{var s=Math.floor(pe);if(s>lastSec){lastSec=s;if(C.tickOn&&C.soundMode!=="off")sndTick(s)}}
+    renderSess();
+  },TK);
   if('wakeLock' in navigator)navigator.wakeLock.request('screen').then(function(w){wl=w}).catch(function(){});
 }
-function stopSession(){
+function stopSession(finished){
   if(si)clearInterval(si);si=null;
+  stopAllSound();
+  if(finished===true){if(C.soundMode!=="off"){sndEnd();if(C.soundMode!=="tones")say("Session complete")}vib([300,150,300,150,300])}
   document.getElementById("sessionView").classList.add("hidden");
   document.getElementById("setupView").classList.remove("hidden");
   if(wl){wl.release();wl=null}
+}
+
+// ===== SOUND GUIDE =====
+// Eyes-closed guidance: rising tone for the whole inhale, falling tone for the
+// whole exhale, soft bell for holds, optional spoken cues, ticks and vibration.
+var actx=null,master=null,live=[],lastSec=0;
+var LOW=196,HIGH=294; // G3 -> D4
+function audioInit(){
+  try{
+    if(!actx){
+      var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+      actx=new AC();master=actx.createGain();master.connect(actx.destination);
+    }
+    if(actx.state==="suspended")actx.resume();
+  }catch(e){}
+}
+function vol(){return Math.pow(C.soundVol/10,1.6)*0.5}
+function track(n){live.push(n);n.onended=function(){live=live.filter(function(x){return x!==n})}}
+function stopAllSound(){
+  live.forEach(function(n){try{n.stop()}catch(e){}});live=[];
+  if(window.speechSynthesis)speechSynthesis.cancel();
+}
+// Continuous swell lasting the full phase so you can follow it without looking.
+function sndSwell(f0,f1,dur){
+  if(!actx)return;
+  var t=actx.currentTime,v=vol(),g=actx.createGain(),lp=actx.createBiquadFilter();
+  lp.type="lowpass";lp.frequency.value=900;lp.connect(g);g.connect(master);
+  var att=Math.min(0.4,dur*0.15),rel=Math.min(0.5,dur*0.2);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(v*0.6,t+att);
+  g.gain.linearRampToValueAtTime(v,t+dur*0.5);
+  g.gain.linearRampToValueAtTime(v*0.6,t+dur-rel);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  [[1,"sine",1],[2,"triangle",0.25]].forEach(function(h){
+    var o=actx.createOscillator(),hg=actx.createGain();
+    o.type=h[1];hg.gain.value=h[2];
+    o.frequency.setValueAtTime(f0*h[0],t);
+    o.frequency.exponentialRampToValueAtTime(f1*h[0],t+dur);
+    o.connect(hg);hg.connect(lp);o.start(t);o.stop(t+dur+0.05);track(o);
+  });
+}
+function sndBell(f,dur,lvl){
+  if(!actx)return;
+  var t=actx.currentTime,g=actx.createGain(),o=actx.createOscillator();
+  o.type="sine";o.frequency.value=f;
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(vol()*(lvl||0.8),t+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.05);track(o);
+}
+function sndTick(){sndBell(phase==="in"||phase==="holdIn"?1320:990,0.08,0.35)}
+function sndEnd(){
+  if(!actx)return;
+  [523,659,784].forEach(function(f,i){setTimeout(function(){sndBell(f,1.6,0.9)},i*450)});
+}
+function say(txt){
+  if(!window.speechSynthesis)return;
+  try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(txt);u.rate=0.85;u.pitch=0.9;u.volume=Math.min(1,C.soundVol/10+0.2);speechSynthesis.speak(u)}catch(e){}
+}
+function vib(p){if(C.vibrateOn&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
+function cuePhase(){
+  var m=C.soundMode,dur=gpt();
+  if(m==="tones"||m==="both"){
+    if(phase==="in")sndSwell(LOW,HIGH,dur);
+    else if(phase==="out")sndSwell(HIGH,LOW,dur);
+    else sndBell(phase==="holdIn"?587:392,1.2,0.6);
+  }
+  if(m==="voice"||m==="both"){
+    say(phase==="in"?"Breathe in":phase==="out"?"Breathe out":"Hold");
+  }
+  // Vibration patterns: in = 1 long, out = 2 short, hold = 3 taps
+  vib(phase==="in"?[250]:phase==="out"?[90,90,90]:[40,60,40,60,40]);
+}
+function setSound(m){C.soundMode=m;save();renderSetup();if(m!=="off")testSound()}
+var testT=null;
+function testSound(){
+  audioInit();stopAllSound();clearTimeout(testT);
+  var m=C.soundMode,saved=phase;
+  phase="in";
+  if(m==="tones"||m==="both")sndSwell(LOW,HIGH,2);
+  if(m==="voice"||m==="both")say("Breathe in");
+  vib([250]);
+  testT=setTimeout(function(){
+    phase="out";
+    if(m==="tones"||m==="both")sndSwell(HIGH,LOW,2);
+    if(m==="voice"||m==="both")say("Breathe out");
+    vib([90,90,90]);phase=saved;
+  },2100);
+}
+function renderSoundUI(){
+  var m=C.soundMode;
+  Array.prototype.forEach.call(document.querySelectorAll("#soundSeg button"),function(b){b.className=b.getAttribute("data-m")===m?"on":""});
+  var hints={
+    off:"No sound. Turn on Tones or Voice to breathe with your eyes closed.",
+    tones:"Tone rises while you breathe in and falls while you breathe out. A soft bell means hold.",
+    voice:"A spoken cue at the start of each phase.",
+    both:"Rising and falling tones plus a spoken cue."
+  };
+  document.getElementById("soundHint").textContent=hints[m];
+  document.getElementById("soundOpts").className=m==="off"?"hidden":"";
+  document.getElementById("soundVolVal").textContent=C.soundVol;
+  document.getElementById("tickToggle").className="toggle-track "+(C.tickOn?"on":"off");
+  document.getElementById("vibRow").className="toggle-row"+(navigator.vibrate?"":" hidden");
+  document.getElementById("vibToggle").className="toggle-track "+(C.vibrateOn?"on":"off");
 }
 
 // ===== PWA INSTALL =====

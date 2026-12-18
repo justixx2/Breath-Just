@@ -1,4 +1,4 @@
-var CACHE_NAME = 'breathe-v2';
+var CACHE_NAME = 'breathe-v3';
 var urlsToCache = [
   './',
   './index.html',
